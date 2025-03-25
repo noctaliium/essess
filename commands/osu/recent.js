@@ -5,13 +5,13 @@ const utils = require('../../lib/utils');
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('recent2')
+        .setName('recent')
         .setDescription('Show user\'s most recent osu!catch score')
         .addStringOption(option => option.setName('username')
             .setDescription('Username or id of the player')
             .setRequired(false)),
 
-    aliases: ['rs2', 'rc2'],
+    aliases: ['rs', 'rc', 'r'],
 
     async execute(message, args) {
         const osuClient = message.client.osuClient;
@@ -56,6 +56,9 @@ async function getSlash(interaction, osuClient) {
 
 
     } catch (error) {
+        if (error.response1 && error.response1.status === 404) {
+            return interaction.reply(':x: This user do not exist.');
+        }
         console.log(error);
         return interaction.reply(':x: An error occured.');
     }
@@ -101,6 +104,9 @@ async function getText(message, args, osuClient) {
 
 
     } catch (error) {
+        if (error.response1 && error.response1.status === 404) {
+            return message.channel.send(':x: This user do not exist.');
+        }
         console.log(error);
         return message.channel.send(':x: An error occured.');
     }

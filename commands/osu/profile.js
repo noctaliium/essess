@@ -4,7 +4,7 @@ const sqlLib = require('../../lib/sqlLib');
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('profile2')
+        .setName('profile')
         .setDescription('Show user\'s osu!catch profile.')
         .addStringOption(option => option.setName('username')
             .setDescription('Username or id of the player')
@@ -38,6 +38,9 @@ async function getSlash(interaction, osuClient) {
         return interaction.reply({ embeds: [embed] });
 
     } catch (error) {
+        if (error.response1 && error.response1.status === 404) {
+            return interaction.reply(':x: This user do not exist.');
+        }
         console.log(error);
         return interaction.reply(':x: An error occured.');
     }
@@ -66,8 +69,11 @@ async function getText(message, args, osuClient) {
         return message.channel.send({ embeds: [embed] });
 
     } catch (error) {
+        if (error.response1 && error.response1.status === 404) {
+            return message.channel.send(':x: This user do not exist.');
+        }
         console.log(error);
-        return message.channel.send(':x: An error occured with the osu! api.');
+        return message.channel.send(':x: An error occured.');
     }
 
 }

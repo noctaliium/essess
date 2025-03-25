@@ -10,6 +10,8 @@ module.exports = {
             .setDescription('Username of the player')
             .setRequired(true)),
 
+    aliases: ['osulink'],
+
     async execute(message, args) {
         if (args) {
             await osusetText(message, args);
