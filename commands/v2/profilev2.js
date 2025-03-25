@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const utils = require('../../lib/utils');
 const sqlLib = require('../../lib/sqlLib');
+const FastAverageColor = require('fast-average-color-node');
 const osuApi = require('../../lib/osuApi');
 
 module.exports = {
@@ -32,21 +33,18 @@ async function getSlash(interaction, osuClient) {
         return interaction.reply(`:x: Please link your osu! profile first with /osuset (username).`);
     }
 
-    const user = await osuApi.getUser({ u: username, m: 2 });
-    if (user.length == 0) {
-        return interaction.reply(':x: This user do not exist.');
-    }
-
     try {
-        const user2 = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
-        console.log(user2);
-        
+        const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
+        if (user.length == 0) {
+            return interaction.reply(':x: This user do not exist.');
+        }
+        let embed = await generateEmbed(user);
+        return interaction.reply({ embeds: [embed] });
+
     } catch (error) {
         console.log(error);
+        return interaction.reply(':x: An error occured with the osu! api.');
     }
-
-    let embed = await generateEmbed(user);
-    return interaction.reply({ embeds: [embed] });
 }
 
 async function getText(message, args, osuClient) {
@@ -63,35 +61,42 @@ async function getText(message, args, osuClient) {
         username = args[0];
     }
 
-    const user = await osuApi.getUser({ u: username, m: 2 });
-    if (user.length == 0) {
-        return message.channel.send(':x: This user do not exist.');
+    try {
+        const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
+        if (user.length == 0) {
+            return message.channel.send(':x: This user do not exist.');
+        }
+        let embed = await generateEmbed(user);
+        return message.channel.send({ embeds: [embed] });
+
+    } catch (error) {
+        console.log(error);
+        return message.channel.send(':x: An error occured with the osu! api.');
     }
 
-    let embed = await generateEmbed(user);
-    return message.channel.send({ embeds: [embed] });
 }
 
 async function generateEmbed(user) {
-    let profilePic = await utils.getProfilePictureUrl(user.id);
 
     let color = "F8CC2A";
 
+    let description = `
+        **\\- Rank:** #${user.statistics.global_rank} (${user.country.code}#${user.statistics.country_rank})
+        **\\- Raw PP:** ${user.statistics.pp}
+        **\\- Accuracy:** ${user.statistics.hit_accuracy}%
+        **\\- Playcount:** ${user.statistics.play_count}
+
+        **${await utils.getRankEmotes('XH')} ${user.statistics.grade_counts.ssh} | ${await utils.getRankEmotes('X')} ${user.statistics.grade_counts.ss} | ${await utils.getRankEmotes('SH')} ${user.statistics.grade_counts.sh} | ${await utils.getRankEmotes('S')} ${user.statistics.grade_counts.s}**
+
+        **Lv${user.statistics.level.current}** (${user.statistics.level.progress}% to Lv${user.statistics.level.current + 1})
+        `;
+
     const embed = new EmbedBuilder()
-        .setTitle(`:flag_${user.country.toLowerCase()}: osu!ctb profile for ${user.name}`)
-        .setThumbnail(profilePic)
+        .setTitle(`:flag_${user.country.code.toLowerCase()}: osu!ctb profile for ${user.username}`)
+        .setThumbnail(user.avatar_url)
         .setColor(color)
-        .setDescription(`
-        **\\- Rank:** #${user.pp.rank} (${user.country}#${user.pp.countryRank})
-        **\\- Raw PP:** ${user.pp.raw}
-        **\\- Accuracy:** ${Math.round(user.accuracy * 10000) / 10000}%
-        **\\- Playcount:** ${user.counts.plays}
-
-        **${await utils.getRankEmotes('XH')} ${user.counts.SSH} | ${await utils.getRankEmotes('X')} ${user.counts.SS} | ${await utils.getRankEmotes('SH')} ${user.counts.SH} | ${await utils.getRankEmotes('S')} ${user.counts.S}**
-
-        **Lv${Math.round(user.level * 100) / 100}**
-        `)
-        .setFooter({ text: `Total playtime: ${await utils.secToDhms(user.secondsPlayed)}` })
+        .setDescription(description)
+        .setFooter({ text: `Total playtime: ${await utils.secToDhms(user.statistics.play_time)}` })
         .setURL(`https://osu.ppy.sh/users/${user.id}`);
 
     return embed;
