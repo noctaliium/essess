@@ -46,7 +46,7 @@ module.exports = {
                 .setThumbnail('https://cdn.discordapp.com/attachments/1354178155379818687/1354178258060447875/essesslogo.png?ex=67e45848&is=67e306c8&hm=93e69ce4418ad82f9a8cda4e95d8bb67b071624c48ff7b25ec2c5aef40151539&')
                 .addFields(pageCommands)
                 .setColor('#F8CC2A')
-                .setFooter({ text: `Page ${page + 1}/${totalPages} | ${commandList.length} commands` })
+                .setFooter({ text: `${page + 1}/${totalPages} - ${commandList.length} commands | If you have questions, feel free to DM noctalium` })
                 .setTimestamp();
         };
 
