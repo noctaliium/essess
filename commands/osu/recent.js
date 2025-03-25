@@ -5,54 +5,63 @@ const utils = require('../../lib/utils');
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('recent')
+        .setName('recent2')
         .setDescription('Show user\'s most recent osu!catch score')
         .addStringOption(option => option.setName('username')
             .setDescription('Username or id of the player')
             .setRequired(false)),
 
-    aliases: ['rs', 'rc'],
+    aliases: ['rs2', 'rc2'],
 
     async execute(message, args) {
+        const osuClient = message.client.osuClient;
         if (args) {
-            await getText(message, args);
+            await getText(message, args, osuClient);
         } else {
-            await getSlash(message);
+            await getSlash(message, osuClient);
         }
     }
 };
 
-async function getSlash(interaction) {
+async function getSlash(interaction, osuClient) {
     let username = interaction.options.getString('username') ?? await sqlLib.getLinkedUser(interaction.user.id);
     
     if (username == null) {
         return interaction.reply(`:x: Please link your osu! profile first with /osuset (username).`);
     }
 
-    const user = await osuApi.getUser({ u: username, m: 2 });
-    console.log(user);
+    try {
+        const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
+        if (user.length == 0) {
+            return interaction.reply(':x: This user do not exist.');
+        }
 
-    if (user.length == 0) {
-        return interaction.reply(':x: This user do not exist.');
+        const userRecent = await osuClient.getRecentUserScores(user.id)
+    
+        if (userRecent.length == 0) {
+            return interaction.reply(`**${user.username}** hasn't done anything in the past 24 hours.`);
+        }
+
+        const modsValue = await utils.getModsValue(userRecent[0].mods.length > 0 ? userRecent[0].mods.join("") : 'NM')
+        const mods = modsValue & 338;
+
+        const beatmap = await osuApi.getBeatmaps({ b: userRecent[0].beatmap.id, m: 2, a: 1, mods: mods });
+
+        // To stock which beatmap have been seen last in a channel (to work with the compare command)
+        const servInfo = await utils.fillServerInfoDb(beatmap, interaction);
+
+        const embed = await generateEmbed(userRecent[0], beatmap[0]);
+    
+        return interaction.reply({ embeds: [embed] });
+
+
+    } catch (error) {
+        console.log(error);
+        return interaction.reply(':x: An error occured.');
     }
-
-    const userRecent = await osuApi.getUserRecent({ u: username, m: 2, limit: 1 });
-    if (userRecent.length == 0) {
-        return interaction.reply(`**${user.name}** hasn't done anything in the past 24 hours.`);
-    }
-
-    const mods = userRecent[0].raw_mods & 338;
-
-    const beatmap = await osuApi.getBeatmaps({ b: userRecent[0].beatmapId, m: 2, a: 1, mods: mods });
-
-    const servInfo = await utils.fillServerInfoDb(beatmap, interaction);
-
-    const embed = await generateEmbed(userRecent[0], beatmap[0], user);
-
-    return interaction.reply({ embeds: [embed] });
 }
 
-async function getText(message, args) {
+async function getText(message, args, osuClient) {
     if (args.length > 1) {
         return message.channel.send(':x: Please only enter 1 username.');
     }
@@ -66,57 +75,78 @@ async function getText(message, args) {
         username = args[0];
     }
 
-    const user = await osuApi.getUser({ u: username, m: 2 });
-    if (user.length == 0) {
-        return message.channel.send(':x: This user do not exist.');
+    try {
+        const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
+        if (user.length == 0) {
+            return message.channel.send(':x: This user do not exist.');
+        }
+
+        const userRecent = await osuClient.getRecentUserScores(user.id)
+    
+        if (userRecent.length == 0) {
+            return message.channel.send(`**${user.username}** hasn't done anything in the past 24 hours.`);
+        }
+
+        const modsValue = await utils.getModsValue(userRecent[0].mods.length > 0 ? userRecent[0].mods.join("") : 'NM')
+        const mods = modsValue & 338;
+
+        const beatmap = await osuApi.getBeatmaps({ b: userRecent[0].beatmap.id, m: 2, a: 1, mods: mods });
+
+        // To stock which beatmap have been seen last in a channel (to work with the compare command)
+        const servInfo = await utils.fillServerInfoDb(beatmap, message);
+
+        const embed = await generateEmbed(userRecent[0], beatmap[0]);
+    
+        return message.channel.send({ embeds: [embed] });
+
+
+    } catch (error) {
+        console.log(error);
+        return message.channel.send(':x: An error occured.');
     }
-
-    const userRecent = await osuApi.getUserRecent({ u: username, m: 2, limit: 1 });
-    if (userRecent.length == 0) {
-        return message.channel.send(`**${user.name}** hasn't done anything in the past 24 hours.`);
-    }
-
-    const mods = userRecent[0].raw_mods & 338;
-
-    const beatmap = await osuApi.getBeatmaps({ b: userRecent[0].beatmapId, m: 2, a: 1, mods: mods });
-
-    const servInfo = await utils.fillServerInfoDb(beatmap, message);
-
-    const embed = await generateEmbed(userRecent[0], beatmap[0], user);
-    return message.channel.send({ embeds: [embed] });
 }
 
-async function generateEmbed(score, beatmap, user) {
-    let beatmapThumbnailUrl = `https://b.ppy.sh/thumb/${beatmap.beatmapSetId}l.jpg`;
+async function generateEmbed(score, beatmap) {
 
+    // Might be in the object already
+    let beatmapThumbnailUrl = `https://b.ppy.sh/thumb/${score.beatmap.beatmapset_id}l.jpg`;
     const resp = await fetch(beatmapThumbnailUrl, {
         method: 'HEAD'
     });
 
+    let modsString = score.mods.length > 0 ? score.mods.join("") : 'NM';
+
+    let mods = await utils.getModsValue(modsString);
+
+    let modsEmote = await utils.getModsEmotes(modsString);
     let rankEmote = await utils.getRankEmotes(score.rank);
-    let enabledMods = await utils.getMods(score.raw_mods);
 
-    let accuracy = await utils.getAccuracy(score.counts['300'], score.counts['100'], score.counts['50'], score.counts.miss, score.counts.katu);
-    let ppValue = await utils.getPp(accuracy, beatmap.difficulty.rating, beatmap.difficulty.approach, beatmap.maxCombo, score.raw_mods, score.counts.miss, score.maxCombo);
+    let accuracy = Math.round((score.accuracy * 100) * 100) / 100;
+    let ppValue = Math.round(score.pp * 100) / 100;
+    
+    // api v2 don't send the pp value for non passed scores, so if pp = 0, we have to set it ourselves
+    if(!score.pp) {
+        ppValue = await utils.getPp(accuracy, beatmap.difficulty.rating, beatmap.difficulty.approach, beatmap.maxCombo, mods, score.statistics.count_miss, score.max_combo);
+    } 
+    
 
-    let now = Date.now();
-    let playDate = new Date(score.raw_date);
+    let playDate = new Date(score.created_at);
 
-    let profilePic = await utils.getProfilePictureUrl(user.id);
+    let profilePic = score.user.avatar_url;
 
     let embed = new EmbedBuilder()
         .setColor('F8CC2A')
         .setAuthor({
-            name: `${beatmap.title} [${beatmap.version}] + ${enabledMods} [${Math.round(beatmap.difficulty.rating * 100) / 100}★]`,
+            name: `${score.beatmapset.title} [${score.beatmap.version}] | [${Math.round(beatmap.difficulty.rating*100)/100}★]`,
             iconURL: `${profilePic}`,
-            url: `https://osu.ppy.sh/beatmapsets/${beatmap.beatmapSetId}#fruits/${beatmap.id}`
+            url: `${score.beatmap.url}`
         })
         .setDescription(`
-            **· ${rankEmote} - ${ppValue}pp -** ${Math.round(accuracy * 100) / 100}% - Miss: ${score.counts.miss}, Dropmiss: ${score.counts.katu}
-            **·** ${score.score} - ${score.maxCombo}/${beatmap.maxCombo} - [${score.counts['300']}/${score.counts['100']}/${score.counts['50']}/${score.counts.miss}]
-            
-            *${time(playDate, TimestampStyles.RelativeTime)}, played by ${user.name}*
-            `);
+            **· ${rankEmote} - ${ppValue}pp**/${await utils.getMaxPp(beatmap, mods)}pp - ${accuracy}% + ${modsEmote}
+            **·** ${await utils.formatNumber(score.score)} - ${score.max_combo}/${beatmap.maxCombo} - Miss: ${score.statistics.count_miss}, Dropmiss: ${score.statistics.count_katu}
+            **·** Played ${time(playDate, TimestampStyles.RelativeTime)} ${score.rank == 'F' ? `| (Map ${await utils.getMapPercentage(score, beatmap)}% completed) `: "" }
+            `)
+        .setFooter({text: `Beatmap by ${score.beatmapset.creator} | ID: ${beatmap.id} | Played by ${score.user.username}`});
 
     if (resp.ok == true) {
         embed.setThumbnail(beatmapThumbnailUrl);

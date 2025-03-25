@@ -10,12 +10,10 @@ module.exports = {
             .setDescription('Username or id of the player')
             .setRequired(false)),
     
-    aliases: ['test', 'pr2'],
+    aliases: ['p', 'pr'],
 
     async execute(message, args) {
-
         const osuClient = message.client.osuClient;
-
         if (args) {
             await getText(message, args, osuClient);
         } else {
@@ -41,7 +39,7 @@ async function getSlash(interaction, osuClient) {
 
     } catch (error) {
         console.log(error);
-        return interaction.reply(':x: An error occured with the osu! api.');
+        return interaction.reply(':x: An error occured.');
     }
 }
 
