@@ -1,0 +1,36 @@
+{
+  "name": "essess3",
+  "version": "3.0.0",
+  "description": "osu!catch discord bot",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "osu",
+    "ctb",
+    "discord",
+    "bot",
+    "catch",
+    "the",
+    "beat"
+  ],
+  "author": "Noctalium",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.8.4",
+    "discord.js": "^14.18.0",
+    "dotenv": "^16.4.7",
+    "fast-average-color-node": "^3.1.0",
+    "get-image-colors": "^4.0.1",
+    "mysql": "^2.18.1",
+    "node-osu": "^2.2.1",
+    "osu-api-v2-js": "^1.1.2",
+    "osu-web.js": "^2.5.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.23.0",
+    "eslint": "^9.23.0"
+  }
+}
