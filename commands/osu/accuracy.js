@@ -97,7 +97,7 @@ async function getText(message, args, osuClient) {
         });
 
     } catch (error) {
-        if (error.response && error.response.status === 404) {
+        if (error.response1 && error.response1.status === 404) {
             return message.channel.send(':x: This user does not exist.');
         }
         console.log(error);
@@ -173,7 +173,7 @@ async function getSlash(interaction, osuClient) {
         });
 
     } catch (error) {
-        if (error.response && error.response.status === 404) {
+        if (error.response1 && error.response1.status === 404) {
             return interaction.reply(':x: This user does not exist.');
         }
         console.log(error);
