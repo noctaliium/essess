@@ -24,11 +24,7 @@ module.exports = {
 };
 
 async function getSlash(interaction, osuClient) {
-    let username = interaction.options.getString('username') ?? await sqlLib.getLinkedUser(interaction.user.id);
-    
-    if (username == null) {
-        return interaction.reply(`:x: Please link your osu! profile first with /osuset (username).`);
-    }
+    const username = await utils.getSlashUsername(interaction);
 
     try {
         const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
@@ -65,21 +61,11 @@ async function getSlash(interaction, osuClient) {
 }
 
 async function getText(message, args, osuClient) {
-    if (args.length > 1) {
-        return message.channel.send(':x: Please only enter 1 username.');
-    }
-
-    let username = await sqlLib.getLinkedUser(message.author.id);
-    if (username == null) {
-        return message.channel.send(`:x: Please link your osu! profile first with \`?osuset (username)\`.`);
-    }
-
-    if (args.length == 1) {
-        username = args[0];
-    }
+    const userId = await utils.getTextUserId(message, args);
+    if (userId.constructor.name === 'Message') return;
 
     try {
-        const user = await osuClient.users.getUser(username, {urlParams: { mode: 'fruits'}});
+        const user = await osuClient.users.getUser(userId, {urlParams: { mode: 'fruits'}});
         if (user.length == 0) {
             return message.channel.send(':x: This user do not exist.');
         }

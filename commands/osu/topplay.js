@@ -23,7 +23,8 @@ module.exports = {
 };
 
 async function getText(message, args, osuClient) {
-    const userId = await utils.getTextUserId(message, args)
+    const userId = await utils.getTextUserId(message, args);
+    if (userId.constructor.name === 'Message') return;
 
     try {
         const user = await osuClient.users.getUser(userId, { urlParams: { mode: "fruits" } });

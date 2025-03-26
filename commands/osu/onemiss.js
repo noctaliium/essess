@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const osuApi = require('../../lib/osuApi');
-const sqlLib = require('../../lib/sqlLib');
+const utils = require('../../lib/utils');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -23,11 +23,7 @@ module.exports = {
 };
 
 async function getSlash(interaction, osuClient) {
-    let username = interaction.options.getString('username') ?? await sqlLib.getLinkedUser(interaction.user.id);
-    
-    if (username == null) {
-        return interaction.reply(`:x: Please link your osu! profile first with /osuset (username).`);
-    }
+    const username = await utils.getSlashUsername(interaction)
 
     const user = await osuApi.getUser({u: username, m: 2});
     if(user.length == 0) {
@@ -55,25 +51,15 @@ async function getSlash(interaction, osuClient) {
 }
 
 async function getText(message, args, osuClient) {
-    if(args.length > 1) {
-        return message.channel.send(':x: Please only enter 1 username.');
-    }
+    const userId = await utils.getTextUserId(message, args);
+    if (userId.constructor.name === 'Message') return;
 
-    let username = await sqlLib.getLinkedUser(message.author.id);
-    if(username == null) {
-        return message.channel.send(`:x: Please link your osu! profile first with \`${prefix}osuset (username)\`.`);
-    }
-
-    if(args.length == 1) {
-        username = args[0];
-    }
-
-    const user = await osuApi.getUser({u: username, m: 2});
+    const user = await osuApi.getUser({u: userId, m: 2});
     if(user.length == 0) {
         return message.channel.send(':x: This user do not exist.');
     }
 
-    const userBest = await osuApi.getUserBest({u: username, m: 2, limit: 100});
+    const userBest = await osuApi.getUserBest({u: userId, m: 2, limit: 100});
 
     let oneMissCount = 0;
     for(let i = 0; i < userBest.length; i++) {
